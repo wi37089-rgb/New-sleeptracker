@@ -1,0 +1,759 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Baby Sleep Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #f0f4f8;
+      --card: #ffffff;
+      --primary: #6c63ff;
+      --primary-dark: #554fd4;
+      --stop: #ff6584;
+      --stop-dark: #e04d6b;
+      --text: #2d3748;
+      --muted: #718096;
+      --border: #e2e8f0;
+      --awake: #fbd38d;
+      --sleep: #b794f4;
+      --radius: 14px;
+      --shadow: 0 2px 12px rgba(0,0,0,0.08);
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 20px 16px 60px;
+    }
+
+    header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    header h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    header p {
+      color: var(--muted);
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+
+    .date-nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .date-nav button {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      width: 36px;
+      height: 36px;
+      cursor: pointer;
+      font-size: 1.1rem;
+      color: var(--text);
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .date-nav button:hover { background: var(--border); }
+
+    #date-label {
+      font-weight: 600;
+      font-size: 1rem;
+      min-width: 140px;
+      text-align: center;
+    }
+
+    .card {
+      background: var(--card);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+
+    .card h2 {
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 14px;
+    }
+
+    /* Timer section */
+    .timer-display {
+      text-align: center;
+      padding: 10px 0 16px;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      margin-bottom: 10px;
+    }
+
+    .status-badge.sleeping {
+      background: #e9d8fd;
+      color: #553c9a;
+    }
+
+    .status-badge.awake {
+      background: #fefcbf;
+      color: #7b341e;
+    }
+
+    .elapsed {
+      font-size: 2.8rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      letter-spacing: -1px;
+    }
+
+    .elapsed-label {
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .btn {
+      flex: 1;
+      padding: 13px;
+      border: none;
+      border-radius: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.1s;
+    }
+
+    .btn:active { transform: scale(0.97); }
+
+    .btn-start {
+      background: var(--primary);
+      color: white;
+    }
+
+    .btn-start:hover { background: var(--primary-dark); }
+
+    .btn-stop {
+      background: var(--stop);
+      color: white;
+    }
+
+    .btn-stop:hover { background: var(--stop-dark); }
+
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+
+    .btn-outline:hover { background: var(--border); }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+
+    .stat-box {
+      background: var(--bg);
+      border-radius: 10px;
+      padding: 12px 8px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .stat-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Timeline */
+    .timeline-bar-wrap {
+      background: var(--awake);
+      border-radius: 8px;
+      height: 28px;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .timeline-segment {
+      position: absolute;
+      height: 100%;
+      background: var(--sleep);
+      border-radius: 4px;
+      cursor: pointer;
+    }
+
+    .timeline-segment:hover { opacity: 0.8; }
+
+    .timeline-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.68rem;
+      color: var(--muted);
+      padding: 0 2px;
+    }
+
+    /* Log list */
+    .log-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .log-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg);
+      border-radius: 10px;
+    }
+
+    .log-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      background: var(--sleep);
+      flex-shrink: 0;
+    }
+
+    .log-times {
+      flex: 1;
+      font-size: 0.88rem;
+    }
+
+    .log-times strong { display: block; font-size: 0.82rem; color: var(--muted); font-weight: 500; }
+
+    .log-dur {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--primary);
+      white-space: nowrap;
+    }
+
+    .log-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--border);
+      font-size: 1.1rem;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+      transition: color 0.1s;
+    }
+
+    .log-delete:hover { color: var(--stop); }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+      padding: 20px 0;
+    }
+
+    /* Manual entry */
+    .manual-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .form-group input {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.9rem;
+      color: var(--text);
+      outline: none;
+      background: var(--bg);
+    }
+
+    .form-group input:focus { border-color: var(--primary); }
+
+    .manual-form .btn { grid-column: span 2; margin-top: 2px; }
+
+    /* Note input in manual form */
+    .form-group.full { grid-column: span 2; }
+
+    /* Collapsible */
+    .collapsible-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .collapsible-toggle h2 { margin-bottom: 0; }
+
+    .toggle-icon { font-size: 0.9rem; color: var(--muted); transition: transform 0.2s; }
+    .toggle-icon.open { transform: rotate(180deg); }
+
+    .collapsible-body { display: none; padding-top: 16px; }
+    .collapsible-body.open { display: block; }
+
+    /* Note tag */
+    .log-note {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    @media (min-width: 480px) {
+      body { max-width: 440px; margin: 0 auto; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🌙 Baby Sleep Tracker</h1>
+  <p>Track every nap and night sleep</p>
+</header>
+
+<div class="date-nav">
+  <button id="prev-day" aria-label="Previous day">&#8249;</button>
+  <span id="date-label"></span>
+  <button id="next-day" id="next-day" aria-label="Next day">&#8250;</button>
+</div>
+
+<!-- Timer card -->
+<div class="card">
+  <h2>Current Session</h2>
+  <div class="timer-display">
+    <div class="status-badge awake" id="status-badge">AWAKE</div>
+    <div class="elapsed" id="elapsed">00:00:00</div>
+    <div class="elapsed-label" id="elapsed-label">since last wake</div>
+  </div>
+  <div class="btn-row">
+    <button class="btn btn-start" id="sleep-btn">Sleep</button>
+    <button class="btn btn-stop" id="wake-btn" style="display:none">Wake Up</button>
+  </div>
+</div>
+
+<!-- Stats card -->
+<div class="card">
+  <h2>Today's Summary</h2>
+  <div class="stats-grid">
+    <div class="stat-box">
+      <div class="stat-value" id="stat-total">0h 0m</div>
+      <div class="stat-label">Total Sleep</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-sessions">0</div>
+      <div class="stat-label">Sessions</div>
+    </div>
+    <div class="stat-box">
+      <div class="stat-value" id="stat-avg">—</div>
+      <div class="stat-label">Avg Length</div>
+    </div>
+  </div>
+</div>
+
+<!-- Timeline card -->
+<div class="card">
+  <h2>24-Hour Timeline</h2>
+  <div class="timeline-bar-wrap" id="timeline-bar"></div>
+  <div class="timeline-ticks">
+    <span>12a</span><span>6a</span><span>12p</span><span>6p</span><span>12a</span>
+  </div>
+</div>
+
+<!-- Sleep log card -->
+<div class="card">
+  <h2>Sleep Log</h2>
+  <ul class="log-list" id="log-list">
+    <li class="empty-state">No sleep sessions logged yet.</li>
+  </ul>
+</div>
+
+<!-- Manual entry card -->
+<div class="card">
+  <div class="collapsible-toggle" id="manual-toggle">
+    <h2>Add Past Session</h2>
+    <span class="toggle-icon" id="toggle-icon">▼</span>
+  </div>
+  <div class="collapsible-body" id="manual-body">
+    <div class="manual-form">
+      <div class="form-group">
+        <label for="manual-start">Sleep Time</label>
+        <input type="time" id="manual-start" />
+      </div>
+      <div class="form-group">
+        <label for="manual-end">Wake Time</label>
+        <input type="time" id="manual-end" />
+      </div>
+      <div class="form-group full">
+        <label for="manual-note">Note (optional)</label>
+        <input type="text" id="manual-note" placeholder="e.g. nap, fussy before sleep…" maxlength="60" />
+      </div>
+      <button class="btn btn-start" id="manual-add">Add Session</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────────────────────────────
+  const STORAGE_KEY = 'bst_sessions_v1';
+  const ACTIVE_KEY  = 'bst_active_v1';
+
+  let viewDate = todayStr();          // "YYYY-MM-DD"
+  let timerInterval = null;
+
+  function todayStr() {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  function loadSessions() {
+    try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+    catch { return {}; }
+  }
+
+  function saveSessions(db) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  }
+
+  function loadActive() {
+    try { return JSON.parse(localStorage.getItem(ACTIVE_KEY)); }
+    catch { return null; }
+  }
+
+  function saveActive(a) {
+    if (a) localStorage.setItem(ACTIVE_KEY, JSON.stringify(a));
+    else localStorage.removeItem(ACTIVE_KEY);
+  }
+
+  function sessionsForDate(db, dateStr) {
+    return (db[dateStr] || []).slice().sort((a, b) => a.start - b.start);
+  }
+
+  // ── Helpers ────────────────────────────────────────────────────────────────
+  function fmtDuration(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m ${sec}s`;
+  }
+
+  function fmtDurationShort(ms) {
+    const totalMin = Math.round(ms / 60000);
+    const h = Math.floor(totalMin / 60);
+    const m = totalMin % 60;
+    if (h > 0) return `${h}h ${m}m`;
+    return `${m}m`;
+  }
+
+  function fmtTime(ts) {
+    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function fmtTimer(ms) {
+    const s = Math.floor(ms / 1000);
+    const h = String(Math.floor(s / 3600)).padStart(2, '0');
+    const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return `${h}:${m}:${sec}`;
+  }
+
+  function dateFromStr(str) {
+    const [y, mo, d] = str.split('-').map(Number);
+    return new Date(y, mo - 1, d);
+  }
+
+  function addDays(str, n) {
+    const d = dateFromStr(str);
+    d.setDate(d.getDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function fmtDateLabel(str) {
+    const today = todayStr();
+    const yesterday = addDays(today, -1);
+    if (str === today) return 'Today';
+    if (str === yesterday) return 'Yesterday';
+    return dateFromStr(str).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+  }
+
+  // ── Render ─────────────────────────────────────────────────────────────────
+  function render() {
+    const db = loadSessions();
+    const sessions = sessionsForDate(db, viewDate);
+    const active = loadActive();
+
+    // Date label
+    document.getElementById('date-label').textContent = fmtDateLabel(viewDate);
+    document.getElementById('next-day').disabled = viewDate >= todayStr();
+
+    // Active session timer
+    const isSleeping = !!active;
+    const badge = document.getElementById('status-badge');
+    const elapsed = document.getElementById('elapsed');
+    const elapsedLabel = document.getElementById('elapsed-label');
+    const sleepBtn = document.getElementById('sleep-btn');
+    const wakeBtn = document.getElementById('wake-btn');
+
+    if (isSleeping) {
+      badge.textContent = 'SLEEPING';
+      badge.className = 'status-badge sleeping';
+      sleepBtn.style.display = 'none';
+      wakeBtn.style.display = '';
+      elapsedLabel.textContent = 'sleeping for';
+      elapsed.textContent = fmtTimer(Date.now() - active.start);
+    } else {
+      badge.textContent = 'AWAKE';
+      badge.className = 'status-badge awake';
+      sleepBtn.style.display = '';
+      wakeBtn.style.display = 'none';
+      // show time since last wake or time since last session ended
+      const lastEnd = sessions.length ? sessions[sessions.length - 1].end : null;
+      if (lastEnd && viewDate === todayStr()) {
+        elapsedLabel.textContent = 'awake for';
+        elapsed.textContent = fmtTimer(Date.now() - lastEnd);
+      } else {
+        elapsedLabel.textContent = '';
+        elapsed.textContent = '—';
+      }
+    }
+
+    // Stats
+    const totalMs = sessions.reduce((sum, s) => sum + (s.end - s.start), 0);
+    const avgMs = sessions.length ? totalMs / sessions.length : 0;
+    document.getElementById('stat-total').textContent = totalMs ? fmtDurationShort(totalMs) : '0m';
+    document.getElementById('stat-sessions').textContent = sessions.length;
+    document.getElementById('stat-avg').textContent = avgMs ? fmtDurationShort(avgMs) : '—';
+
+    // Timeline
+    const bar = document.getElementById('timeline-bar');
+    bar.innerHTML = '';
+    const dayStart = dateFromStr(viewDate).getTime();
+    const dayMs = 86400000;
+    sessions.forEach(s => {
+      const seg = document.createElement('div');
+      seg.className = 'timeline-segment';
+      const left = ((s.start - dayStart) / dayMs) * 100;
+      const width = ((s.end - s.start) / dayMs) * 100;
+      seg.style.left = `${Math.max(0, left)}%`;
+      seg.style.width = `${Math.min(100 - left, width)}%`;
+      seg.title = `${fmtTime(s.start)} – ${fmtTime(s.end)} (${fmtDurationShort(s.end - s.start)})`;
+      bar.appendChild(seg);
+    });
+
+    // Active session on timeline
+    if (active && viewDate === todayStr()) {
+      const seg = document.createElement('div');
+      seg.className = 'timeline-segment';
+      seg.style.opacity = '0.5';
+      const left = ((active.start - dayStart) / dayMs) * 100;
+      const width = ((Date.now() - active.start) / dayMs) * 100;
+      seg.style.left = `${Math.max(0, left)}%`;
+      seg.style.width = `${Math.min(100 - left, width)}%`;
+      seg.title = `Sleeping since ${fmtTime(active.start)}`;
+      bar.appendChild(seg);
+    }
+
+    // Log list
+    const list = document.getElementById('log-list');
+    list.innerHTML = '';
+    if (sessions.length === 0) {
+      list.innerHTML = '<li class="empty-state">No sleep sessions logged yet.</li>';
+    } else {
+      sessions.slice().reverse().forEach((s, idx) => {
+        const li = document.createElement('li');
+        li.className = 'log-item';
+        const realIdx = sessions.length - 1 - idx;
+        li.innerHTML = `
+          <div class="log-dot"></div>
+          <div class="log-times">
+            ${fmtTime(s.start)} – ${fmtTime(s.end)}
+            ${s.note ? `<strong class="log-note">${escapeHtml(s.note)}</strong>` : ''}
+          </div>
+          <div class="log-dur">${fmtDurationShort(s.end - s.start)}</div>
+          <button class="log-delete" data-idx="${realIdx}" aria-label="Delete">✕</button>
+        `;
+        list.appendChild(li);
+      });
+      list.querySelectorAll('.log-delete').forEach(btn => {
+        btn.addEventListener('click', () => deleteSession(Number(btn.dataset.idx)));
+      });
+    }
+  }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  // ── Actions ────────────────────────────────────────────────────────────────
+  function startSleep() {
+    if (loadActive()) return;
+    saveActive({ start: Date.now() });
+    startTimer();
+    render();
+  }
+
+  function stopSleep() {
+    const active = loadActive();
+    if (!active) return;
+    const now = Date.now();
+    const db = loadSessions();
+    const dateStr = new Date(active.start).toISOString().slice(0, 10);
+    if (!db[dateStr]) db[dateStr] = [];
+    // only save if at least 1 minute
+    if (now - active.start >= 60000) {
+      db[dateStr].push({ start: active.start, end: now, note: '' });
+      saveSessions(db);
+    }
+    saveActive(null);
+    stopTimer();
+    render();
+  }
+
+  function deleteSession(idx) {
+    const db = loadSessions();
+    if (!db[viewDate]) return;
+    db[viewDate].splice(idx, 1);
+    saveSessions(db);
+    render();
+  }
+
+  function addManual() {
+    const startInput = document.getElementById('manual-start').value;
+    const endInput   = document.getElementById('manual-end').value;
+    const noteInput  = document.getElementById('manual-note').value.trim();
+    if (!startInput || !endInput) {
+      alert('Please enter both a sleep time and wake time.');
+      return;
+    }
+    const [sh, sm] = startInput.split(':').map(Number);
+    const [eh, em] = endInput.split(':').map(Number);
+    const base = dateFromStr(viewDate).getTime();
+    let startTs = base + (sh * 3600 + sm * 60) * 1000;
+    let endTs   = base + (eh * 3600 + em * 60) * 1000;
+    // handle overnight: if end < start, end is next day
+    if (endTs <= startTs) endTs += 86400000;
+    if (endTs - startTs < 60000) {
+      alert('Session must be at least 1 minute.');
+      return;
+    }
+    const db = loadSessions();
+    if (!db[viewDate]) db[viewDate] = [];
+    db[viewDate].push({ start: startTs, end: endTs, note: noteInput });
+    saveSessions(db);
+    document.getElementById('manual-start').value = '';
+    document.getElementById('manual-end').value = '';
+    document.getElementById('manual-note').value = '';
+    render();
+  }
+
+  // ── Timer loop ─────────────────────────────────────────────────────────────
+  function startTimer() {
+    stopTimer();
+    timerInterval = setInterval(() => {
+      const active = loadActive();
+      const elapsed = document.getElementById('elapsed');
+      const statTotal = document.getElementById('stat-total');
+
+      if (active && viewDate === todayStr()) {
+        elapsed.textContent = fmtTimer(Date.now() - active.start);
+        // live update total
+        const db = loadSessions();
+        const sessions = sessionsForDate(db, viewDate);
+        const committed = sessions.reduce((s, x) => s + (x.end - x.start), 0);
+        const live = committed + (Date.now() - active.start);
+        statTotal.textContent = fmtDurationShort(live);
+      } else if (!active && viewDate === todayStr()) {
+        const db = loadSessions();
+        const sessions = sessionsForDate(db, viewDate);
+        const lastEnd = sessions.length ? sessions[sessions.length - 1].end : null;
+        if (lastEnd) elapsed.textContent = fmtTimer(Date.now() - lastEnd);
+      }
+    }, 1000);
+  }
+
+  function stopTimer() {
+    if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  }
+
+  // ── Date navigation ────────────────────────────────────────────────────────
+  document.getElementById('prev-day').addEventListener('click', () => {
+    viewDate = addDays(viewDate, -1);
+    render();
+  });
+
+  document.getElementById('next-day').addEventListener('click', () => {
+    if (viewDate < todayStr()) { viewDate = addDays(viewDate, 1); render(); }
+  });
+
+  // ── Sleep / Wake buttons ───────────────────────────────────────────────────
+  document.getElementById('sleep-btn').addEventListener('click', startSleep);
+  document.getElementById('wake-btn').addEventListener('click', stopSleep);
+
+  // ── Manual entry collapsible ──────────────────────────────────────────────
+  document.getElementById('manual-toggle').addEventListener('click', () => {
+    const body = document.getElementById('manual-body');
+    const icon = document.getElementById('toggle-icon');
+    body.classList.toggle('open');
+    icon.classList.toggle('open');
+  });
+
+  document.getElementById('manual-add').addEventListener('click', addManual);
+
+  // ── Boot ───────────────────────────────────────────────────────────────────
+  if (loadActive()) startTimer();
+  else if (viewDate === todayStr()) startTimer();
+  render();
+</script>
+</body>
+</html>
